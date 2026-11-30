@@ -439,15 +439,7 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
         item { HelpCard("GBV Command Centre", "24-hour support • Free and confidential", "0800428428") }
         item { HelpCard("SAPS", "Emergency police assistance", "10111") }
         item { HelpCard("Emergency from a cellphone", "Use when immediate emergency assistance is needed", "112") }
-        item {
-            Surface(color = Color.White, shape = RoundedCornerShape(17.dp), shadowElevation = 1.dp) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("⌖  Shelters and safe locations", color = Purple, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text("A verified, up-to-date shelter directory with safe contact options is planned. We will not display unverified shelter names, addresses or phone numbers.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-                }
-            }
-        }
+        item { ShelterFinderCard() }
         item { ResourceInfoCard("PROFESSIONAL COUNSELLING", "A directory of credential-checked counsellors and safe appointment requests is planned. No counsellor is connected to this preview, and no live counselling is available yet.") }
         item { ResourceInfoCard("LEGAL HELP", "We are preparing reviewed South African information about protection orders, legal support and referral options. This preview does not provide legal advice or submit legal applications.") }
         item { ResourceInfoCard("NGO PARTNERS", "Approved organisations will be able to maintain verified service details and referral pathways through a future NGO Portal. Partner onboarding is not active yet.") }
@@ -457,6 +449,34 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
         }
     }
 }
+@Composable
+private fun ShelterFinderCard() {
+    val context = LocalContext.current
+    var province by remember { mutableStateOf("Select province") }
+    var provinceMenu by remember { mutableStateOf(false) }
+    var town by remember { mutableStateOf("") }
+    val provinces = listOf("Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape")
+    Surface(color = Color.White, shape = RoundedCornerShape(17.dp), shadowElevation = 1.dp) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("SAFE SHELTER FINDER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Find a safe referral route without exposing shelter addresses. Shelter intake and availability must be confirmed directly by the service.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            Box {
+                OutlinedButton(onClick = { provinceMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(province) }
+                DropdownMenu(expanded = provinceMenu, onDismissRequest = { provinceMenu = false }) {
+                    provinces.forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { province = item; provinceMenu = false }) }
+                }
+            }
+            OutlinedTextField(value = town, onValueChange = { town = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Town or city (optional)") }, singleLine = true)
+            Text("NATIONAL 24-HOUR SHELTER HELPLINE", color = Ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text("0800 001 005", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("National Shelter Movement of South Africa — call to request a referral and confirm current availability. You can also use the official shelter list online.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            Button(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:0800001005"))) }, modifier = Modifier.fillMaxWidth()) { Text("Call shelter helpline") }
+            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nsmsa.org.za/shelter-list/"))) }, modifier = Modifier.fillMaxWidth()) { Text("Open official shelter list") }
+            Text("Your selected province and town are not sent anywhere in this preview. No shelter address, bed availability or booking is shown. Ask the helpline about safe contact methods before sharing your details.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
 @Composable
 private fun ResourceInfoCard(title: String, description: String) {
     Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
