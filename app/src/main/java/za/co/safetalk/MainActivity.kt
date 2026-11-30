@@ -45,6 +45,7 @@ private fun SafeTalkApp() {
     var selected by remember { mutableStateOf(Tab.Home) }
     var showReport by remember { mutableStateOf(false) }
     var showCompose by remember { mutableStateOf(false) }
+    var showPanic by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var reportDetails by remember { mutableStateOf("") }
     var reportType by remember { mutableStateOf("Bullying or harassment") }
@@ -60,7 +61,7 @@ private fun SafeTalkApp() {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = selected == tab,
-                            onClick = { selected = tab; showReport = false; showCompose = false },
+                            onClick = { selected = tab; showReport = false; showCompose = false; showPanic = false },
                             icon = { Text(tab.symbol, fontSize = 21.sp, fontWeight = FontWeight.SemiBold) },
                             label = { Text(tab.label, fontSize = 10.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Purple, selectedTextColor = Purple, indicatorColor = Color(0xFFEFE7FC))
@@ -70,8 +71,9 @@ private fun SafeTalkApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                if (selected != Tab.Home || showReport || showCompose) Header()
+                if (selected != Tab.Home || showReport || showCompose || showPanic) Header()
                 when {
+                    showPanic -> PanicScreen(onBack = { showPanic = false })
                     showReport -> ReportScreen(
                         type = reportType, onType = { reportType = it },
                         details = reportDetails, onDetails = { reportDetails = it },
@@ -86,7 +88,7 @@ private fun SafeTalkApp() {
                         Tab.Home -> HomeScreen(
                             onTalk = { selected = Tab.Talk },
                             onReport = { showReport = true },
-                            onSafety = { selected = Tab.Safety },
+                            onSafety = { showPanic = true },
                             onHelp = { selected = Tab.Help }
                         )
                         Tab.Talk -> TalkScreen(onCompose = { showCompose = true })
