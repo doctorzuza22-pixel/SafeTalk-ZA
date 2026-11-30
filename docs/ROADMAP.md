@@ -35,7 +35,9 @@ This roadmap records the agreed feature scope. Features are not considered produ
 - Emergency dialler shortcuts for 112, SAPS 10111 and GBV Command Centre 0800 428 428.
 - Trusted-contact SMS draft: the user reviews and sends it manually; no background sending or location sharing.
 - SafeWord guidance and a session-only prototype field. The code word is not persisted or transmitted in this preview.
-- Offline safety guidance bundled in the app. Calling or texting still requires mobile network coverage.
+- Offline safety guidance bundled in the app.
+- Interactive, session-only safety checklist with seven prompts and completion progress; it does not save sensitive answers.
+- Help screen now explains the planned counselling, legal-help, NGO, school-safety and SafeTalk Kids pathways without pretending those services are live.
 - Language selector scaffold for English, isiZulu, isiXhosa, Sesotho, Setswana, Sepedi, isiNdebele, Afrikaans, siSwati, Tshivenda and Xitsonga. Translation must be reviewed by fluent speakers before being advertised as available.
 - Build and test the Android preview on real devices.
 
@@ -97,15 +99,15 @@ Before public launch, complete a POPIA assessment and privacy notice, data-prote
 | Emergency dialler shortcuts | Prototype present |
 | Trusted-contact SMS | Manual SMS draft prototype; user must send |
 | SafeWord | Guidance/session-only field; not stored |
-| Offline safety guidance | Bundled static guidance prototype |
+| Offline safety guidance | Bundled guidance plus interactive session-only safety checklist |
 | Language selector | Selection scaffold; translations not yet complete |
 | Shelter directory | Not connected; verified providers required |
 | Live counselling | Not connected |
 | AI support | Not connected |
 | Evidence Locker | Not implemented |
-| School Safety | Roadmap only |
-| SafeTalk Kids | Roadmap only |
-| NGO Portal | Roadmap only |
+| School Safety | Roadmap and clearly labelled planned-service information card |
+| SafeTalk Kids | Roadmap and clearly labelled planned-service information card |
+| NGO Portal | Roadmap and clearly labelled planned-service information card |
 | Secure backend and accounts | Not implemented |
 
 ## Release rule
