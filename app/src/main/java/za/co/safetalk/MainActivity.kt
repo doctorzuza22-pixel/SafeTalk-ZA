@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,15 +128,19 @@ private fun Header() {
         Box(
             Modifier.size(42.dp).background(Brush.linearGradient(listOf(Purple, Violet)), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
-        ) { Text("♥", color = Color.White, fontSize = 22.sp) }
+        ) {
+            Image(
+                painter = painterResource(R.drawable.safetalk_logo),
+                contentDescription = "SafeTalk ZA shield and heart logo",
+                modifier = Modifier.size(34.dp)
+            )
+        }
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text("SafeTalk ZA", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text("GBV For Everyone", color = Muted, fontSize = 11.sp)
         }
-        Surface(color = Color(0xFFF2ECFB), shape = CircleShape) {
-            Text("DEMO", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
-        }
+
     }
 }
 
@@ -150,12 +156,16 @@ private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () ->
             Modifier.size(112.dp).background(Color.White.copy(alpha = .10f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text("🛡️", fontSize = 66.sp)
+            Image(
+                painter = painterResource(R.drawable.safetalk_logo),
+                contentDescription = "SafeTalk ZA logo",
+                modifier = Modifier.size(82.dp)
+            )
         }
         Text("SafeTalk ZA", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("A place to find safety information\nand support options.", color = Color.White.copy(alpha = .92f), fontSize = 17.sp, lineHeight = 25.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        Text("🇿🇦  GBV support information  •  South Africa  •  Preview", color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("🇿🇦  Safety and support  •  South Africa", color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = onTalk,
@@ -178,7 +188,7 @@ private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () ->
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("🔒", fontSize = 20.sp)
                 Spacer(Modifier.width(10.dp))
-                Text("Your safety matters.\nThis preview does not send messages or alerts.", color = Color(0xFF24133F), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
+                Text("Your safety matters.\nEmergency actions open your phone dialler. No alert is sent automatically.", color = Color(0xFF24133F), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
             }
         }
         TextButton(onClick = onHelp) { Text("Support & Resources", color = Color.White) }
@@ -367,7 +377,7 @@ private fun TalkScreen(onCompose: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Text("Anonymous Chat", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Private support space • Demo preview", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("Private support options", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         }
         item {
             Surface(color = Color(0xFFF0ECF6), shape = RoundedCornerShape(16.dp)) {
@@ -377,7 +387,7 @@ private fun TalkScreen(onCompose: () -> Unit) {
         item {
             Surface(color = Color(0xFFEFEAF4), shape = RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)) {
                 Column(Modifier.padding(15.dp)) {
-                    Text("SafeTalk support • Demo", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("SafeTalk support information", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("Hi. I'm here to listen. You deserve to be heard without judgement. What would you like support with today?", color = Ink, fontSize = 14.sp, lineHeight = 20.sp)
                 }
