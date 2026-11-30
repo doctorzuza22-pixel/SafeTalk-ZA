@@ -123,44 +123,50 @@ private fun Header() {
 
 @Composable
 private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () -> Unit, onHelp: () -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
-        item {
-            Column(
-                Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF4F26B7), Color(0xFF9A58D7))), RoundedCornerShape(24.dp)).padding(22.dp)
-            ) {
-                Text("YOU ARE NOT ALONE", color = Color.White.copy(alpha = .8f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Spacer(Modifier.height(8.dp))
-                Text("A safer space to be heard.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
-                Spacer(Modifier.height(8.dp))
-                Text("Talk anonymously, find support and take your next step at your own pace.", color = Color.White.copy(alpha = .92f), fontSize = 14.sp, lineHeight = 20.sp)
-                Spacer(Modifier.height(18.dp))
-                Button(onClick = onTalk, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Purple), shape = RoundedCornerShape(13.dp)) {
-                    Text("Start a safe conversation", fontWeight = FontWeight.Bold)
-                }
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF35117F)).padding(horizontal = 22.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Spacer(Modifier.height(18.dp))
+        Box(
+            Modifier.size(112.dp).background(Color.White.copy(alpha = .10f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("🛡️", fontSize = 66.sp)
+        }
+        Text("SafeTalk ZA", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text("You are safe here.\n24/7 confidential support.", color = Color.White.copy(alpha = .92f), fontSize = 17.sp, lineHeight = 25.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text("🇿🇦  GBV Safe Chat  •  Confidential  •  Anonymous", color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = onTalk,
+            modifier = Modifier.fillMaxWidth().height(78.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6416E8), contentColor = Color.White)
+        ) {
+            Text("▣  Talk To Someone", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        }
+        Button(
+            onClick = onSafety,
+            modifier = Modifier.fillMaxWidth().height(78.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE51F43), contentColor = Color.White)
+        ) {
+            Text("♢  Panic  |  I Need Help", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(color = Color(0xFFBDA4E7), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("🔒", fontSize = 20.sp)
+                Spacer(Modifier.width(10.dp))
+                Text("Your safety is our priority.\nEverything is confidential.", color = Color(0xFF24133F), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
             }
         }
-        item { SectionTitle("HOW CAN WE SUPPORT YOU?") }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionCard("Talk anonymously", "Share what is on your mind in a supportive space", "♡", onTalk)
-                ActionCard("Report a concern", "Record bullying, harassment, abuse or threats", "⚑", onReport)
-                ActionCard("Personal safety", "Trusted contacts and emergency guidance", "✚", onSafety)
-                ActionCard("Find help", "South African support lines and resources", "?", onHelp)
-            }
-        }
-        item {
-            Surface(color = Color(0xFFFFF5E8), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("NEED HELP RIGHT NOW?", color = Color(0xFF8A4B10), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("If you are in immediate danger, contact emergency services directly. SafeTalk is not an emergency response service.", color = Color(0xFF69451F), fontSize = 13.sp, lineHeight = 19.sp)
-                }
-            }
-        }
-        item { Text("Your privacy matters. Do not share identifying details in public posts.", color = Muted, fontSize = 11.sp) }
+        TextButton(onClick = onHelp) { Text("Support & Resources", color = Color.White) }
     }
 }
-
 @Composable
 private fun SectionTitle(text: String) {
     Text(text, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -187,27 +193,51 @@ private fun ActionCard(title: String, subtitle: String, symbol: String, onClick:
 @Composable
 private fun TalkScreen(onCompose: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Text("A space to talk", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { Text("You can share without using your real name. This preview does not send or store messages.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp) }
         item {
-            Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Start a conversation", color = Ink, fontWeight = FontWeight.Bold)
+            Text("Anonymous Chat", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Private support space • Demo preview", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+        item {
+            Surface(color = Color(0xFFF0ECF6), shape = RoundedCornerShape(16.dp)) {
+                Text("This preview is not connected to a live counsellor. Messages are not sent or stored. If you need help now, use Support & Resources.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(13.dp))
+            }
+        }
+        item {
+            Surface(color = Color(0xFFEFEAF4), shape = RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)) {
+                Column(Modifier.padding(15.dp)) {
+                    Text("SafeTalk support • Demo", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
-                    Text("Ask for support, share an experience or simply let it out.", color = Muted, fontSize = 13.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = onCompose, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("Write anonymously") }
+                    Text("Hi. I'm here to listen. You deserve to be heard without judgement. What would you like support with today?", color = Ink, fontSize = 14.sp, lineHeight = 20.sp)
                 }
             }
         }
-        item { SectionTitle("COMMUNITY GUIDELINES") }
-        item { Guideline("Respect every person. No hate speech, threats or victim-blaming.") }
-        item { Guideline("Never post someone's address, phone number or private information.") }
-        item { Guideline("Do not share graphic details or content that could identify a survivor.") }
-        item { Guideline("Use Report if a post or message makes you feel unsafe.") }
+        item {
+            Surface(color = Purple, shape = RoundedCornerShape(topStart = 18.dp, topEnd = 4.dp, bottomEnd = 18.dp, bottomStart = 18.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("I feel unsafe right now", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(15.dp))
+            }
+        }
+        item {
+            Surface(color = Color(0xFFEFEAF4), shape = RoundedCornerShape(16.dp)) {
+                Text("Thank you for telling me. Your safety comes first. Are you in immediate danger? If yes, call emergency services now.", color = Ink, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(15.dp))
+            }
+        }
+        item { Text("QUICK REPLIES", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("I feel unsafe", "Need shelter", "Need support").forEach { label ->
+                    Surface(color = Color(0xFFF0E8FC), shape = RoundedCornerShape(12.dp)) {
+                        Text(label, color = Purple, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp))
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedButton(onClick = onCompose, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Text("Write a private message draft")
+            }
+        }
     }
 }
-
 @Composable
 private fun ComposeTalkScreen(text: String, onText: (String) -> Unit, onPost: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -273,17 +303,28 @@ private fun DialButton(label: String, number: String) {
 
 @Composable
 private fun HelpScreen() {
-    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        item { Text("Find support", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { Text("South African support contacts. If a line does not connect, try again or contact local emergency services.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp) }
-        item { HelpCard("Gender-Based Violence Command Centre", "24-hour support and counselling", "0800 428 428") }
-        item { HelpCard("South African Police Service", "Emergency police response", "10111") }
-        item { HelpCard("Childline South Africa", "Support for children and young people", "0800 055 555") }
-        item { HelpCard("Lifeline South Africa", "Crisis counselling and referrals", "0861 322 322") }
-        item { Text("Contacts are shown for information. SafeTalk is independent and does not represent or operate these services.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp) }
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("Support & Resources", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Help is available. If you are in immediate danger, call emergency services.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        item { HelpCard("GBV Command Centre", "24-hour support • Free and confidential", "0800428428") }
+        item { HelpCard("SAPS", "Emergency police assistance", "10111") }
+        item { HelpCard("Emergency from a cellphone", "Use when immediate emergency assistance is needed", "112") }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(17.dp), shadowElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("⌖  Shelters and safe locations", color = Purple, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text("A verified, up-to-date shelter directory with safe contact options is planned. We will not display unverified shelter names, addresses or phone numbers.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                }
+            }
+        }
+        item {
+            Text("SafeTalk ZA is not an emergency response service and is not yet connected to counsellors or shelters. Calling a listed number opens your phone dialler; you choose whether to place the call.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
     }
 }
-
 @Composable
 private fun HelpCard(title: String, description: String, number: String) {
     val context = LocalContext.current
