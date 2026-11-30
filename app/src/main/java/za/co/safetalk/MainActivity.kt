@@ -70,7 +70,7 @@ private fun SafeTalkApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Header()
+                if (selected != Tab.Home || showReport || showCompose) Header()
                 when {
                     showReport -> ReportScreen(
                         type = reportType, onType = { reportType = it },
