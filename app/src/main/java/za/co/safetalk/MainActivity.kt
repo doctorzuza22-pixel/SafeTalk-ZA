@@ -436,9 +436,18 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
             Text("Support & Resources", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("Help is available. If you are in immediate danger, call emergency services.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         }
+        item {
+            Text("EMERGENCY NUMBERS", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("Choose the service that matches the emergency. These buttons open your phone dialler; you decide whether to call.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        item { HelpCard("SAPS Police Emergency", "Police assistance for an emergency", "10111") }
+        item { HelpCard("Cellphone Emergency", "General emergency number from a mobile phone", "112") }
+        item { HelpCard("Ambulance / Fire Emergency", "Emergency medical or fire assistance", "10177") }
         item { HelpCard("GBV Command Centre", "24-hour support • Free and confidential", "0800428428") }
-        item { HelpCard("SAPS", "Emergency police assistance", "10111") }
-        item { HelpCard("Emergency from a cellphone", "Use when immediate emergency assistance is needed", "112") }
+        item { HelpCard("Childline", "24-hour child protection and support helpline", "116") }
+        item { HelpCard("Crime Stop", "Anonymous crime tip-offs • Not for emergencies", "0860010111") }
+        item { HelpCard("ER24", "Private emergency medical response", "084124") }
+        item { HelpCard("Netcare 911", "Private emergency medical response", "082911") }
         item { ShelterFinderCard() }
         item { ResourceInfoCard("PROFESSIONAL COUNSELLING", "A directory of credential-checked counsellors and safe appointment requests is planned. No counsellor is connected to this preview, and no live counselling is available yet.") }
         item { ResourceInfoCard("LEGAL HELP", "We are preparing reviewed South African information about protection orders, legal support and referral options. This preview does not provide legal advice or submit legal applications.") }
