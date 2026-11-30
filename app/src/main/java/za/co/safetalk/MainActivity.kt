@@ -3,6 +3,15 @@ package za.co.safetalk
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.io.File
+import java.security.KeyStore
+import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -37,7 +46,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab(val label: String, val symbol: String) {
-    Home("Home", "⌂"), Talk("Talk", "♡"), Community("Community", "◎"), Safety("Safety", "✚"), Help("Help", "?")
+    Home("Home", "⌂"), Talk("Talk", "♡"), Community("Community", "◎"), Safety("Safety", "✚"), Locker("Locker", "▣"), Help("Help", "?")
 }
 
 @Composable
@@ -99,6 +108,7 @@ private fun SafeTalkApp() {
                         Tab.Talk -> TalkScreen(onCompose = { showCompose = true })
                         Tab.Community -> CommunityScreen(onCompose = { showCompose = true })
                         Tab.Safety -> SafetyScreen()
+                        Tab.Locker -> EvidenceLockerScreen()
                         Tab.Help -> HelpScreen(language = selectedLanguage, onLanguageChange = { selectedLanguage = it })
                     }
                 }
@@ -175,6 +185,160 @@ private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () ->
         TextButton(onClick = onDonate) { Text("♥  Support SafeTalk ZA — Donate", color = Color.White, fontWeight = FontWeight.Bold) }
     }
 }
+
+/**
+ * Stores short evidence notes as AES-256-GCM ciphertext in app-private storage.
+ * The AES key is non-exportable and held by Android Keystore.
+ */
+private object EvidenceNoteVault {
+    private const val KEY_ALIAS = "safetalk_evidence_notes_v1"
+    private const val DIRECTORY = "safetalk_evidence_notes"
+
+    private fun secretKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setKeySize(256)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    fun save(filesDir: File, note: String) {
+        val directory = File(filesDir, DIRECTORY).apply { mkdirs() }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val encrypted = cipher.doFinal(note.toByteArray(Charsets.UTF_8))
+        val output = cipher.iv + encrypted
+        File(directory, "${UUID.randomUUID()}.enc").writeBytes(output)
+    }
+
+    fun readAll(filesDir: File): List<Pair<String, String>> {
+        val directory = File(filesDir, DIRECTORY)
+        if (!directory.exists()) return emptyList()
+        return directory.listFiles { file -> file.isFile && file.extension == "enc" }
+            .orEmpty()
+            .sortedByDescending { it.lastModified() }
+            .mapNotNull { file ->
+                runCatching {
+                    val bytes = file.readBytes()
+                    require(bytes.size > 12) { "Invalid encrypted note" }
+                    val iv = bytes.copyOfRange(0, 12)
+                    val ciphertext = bytes.copyOfRange(12, bytes.size)
+                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                    cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
+                    val decoded = String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+                    val split = decoded.indexOf('\n')
+                    val timestamp = if (split >= 0) decoded.substring(0, split) else ""
+                    val body = if (split >= 0) decoded.substring(split + 1) else decoded
+                    file.name to timestamp + "\n" + body
+                }.getOrNull()
+            }
+    }
+
+    fun delete(filesDir: File, fileName: String) {
+        require(fileName.matches(Regex("[a-fA-F0-9-]+\\.enc"))) { "Invalid note identifier" }
+        File(File(filesDir, DIRECTORY), fileName).delete()
+    }
+}
+
+@Composable
+private fun EvidenceLockerScreen() {
+    val context = LocalContext.current
+    var note by remember { mutableStateOf("") }
+    var entries by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var status by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refresh) {
+        entries = runCatching { EvidenceNoteVault.readAll(context.filesDir) }
+            .getOrElse {
+                status = "The locker could not be opened on this device. Your saved notes have not been changed."
+                emptyList()
+            }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        item {
+            Text("My Evidence Locker", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Keep a private written record of an incident. This first version supports encrypted text notes only; photo and file evidence are not supported yet.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+        item {
+            Surface(color = Color(0xFFEDE7FA), shape = RoundedCornerShape(15.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("ON-DEVICE ENCRYPTION", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Notes are encrypted with AES-GCM before being written to this app's private storage. The encryption key is held by Android Keystore. Nothing is uploaded or shared.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 5,
+                label = { Text("Write an evidence note") },
+                placeholder = { Text("What happened? Add dates or details you may need later. Avoid unnecessary names or addresses.") }
+            )
+            Spacer(Modifier.height(9.dp))
+            Button(
+                onClick = {
+                    runCatching {
+                        EvidenceNoteVault.save(context.filesDir, System.currentTimeMillis().toString() + "\n" + note.trim())
+                    }.onSuccess {
+                        note = ""
+                        status = "Your note was encrypted and saved on this device."
+                        refresh++
+                    }.onFailure {
+                        status = "Could not save this note. It has not been confirmed as stored."
+                    }
+                },
+                enabled = note.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Encrypt and save note") }
+        }
+        if (status.isNotBlank()) {
+            item { Text(status, color = Purple, fontSize = 12.sp) }
+        }
+        item { Text("SAVED NOTES (${entries.size})", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+        if (entries.isEmpty()) {
+            item { Text("No saved notes yet.", color = Muted, fontSize = 13.sp) }
+        }
+        items(entries, key = { it.first }) { entry ->
+            val parts = entry.second.split('\n', limit = 2)
+            Surface(color = Color.White, shape = RoundedCornerShape(15.dp), shadowElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(parts.getOrElse(1) { "" }, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Saved on this device", color = Muted, fontSize = 10.sp)
+                    TextButton(onClick = {
+                        runCatching { EvidenceNoteVault.delete(context.filesDir, entry.first) }
+                            .onSuccess { status = "Note deleted."; refresh++ }
+                            .onFailure { status = "Could not delete this note." }
+                    }) { Text("Delete note", color = Color(0xFFB51F36)) }
+                }
+            }
+        }
+        item {
+            Text(
+                "Important safety limits: this is not a substitute for a forensic evidence service. The app does not add a password or biometric lock in this version. Someone with access to an already-unlocked or compromised phone may still access app content. Uninstalling or clearing app data can permanently remove these notes. If your phone may be monitored, consider whether saving evidence on it is safe.",
+                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+        }
+    }
+}
+
 @Composable
 private fun SectionTitle(text: String) {
     Text(text, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
