@@ -355,27 +355,52 @@ private fun EmergencyAction(title: String, number: String, buttonLabel: String) 
 
 @Composable
 private fun SafetyScreen() {
+    val planItems = listOf(
+        "Choose one or two trusted people I can contact.",
+        "Agree on a private code word and what action it means.",
+        "Identify a safer place I could go if I need to leave.",
+        "Know how I could get there safely.",
+        "Keep essential documents and medication accessible if safe.",
+        "Consider whether my phone or accounts may be monitored.",
+        "Know which emergency number or support service I can call."
+    )
+    val checked = remember { mutableStateListOf<Boolean>().apply { repeat(planItems.size) { add(false) } } }
+    val completed = checked.count { it }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your safety", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { Text("Make a simple plan before you need it. SafeTalk cannot dispatch emergency services or monitor your location.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp) }
+        item { Text("A simple safety plan can help you think through options before you need them. Only do what feels safe. SafeTalk cannot dispatch emergency services or monitor your location.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp) }
         item {
             Surface(color = Color(0xFFFFF0F0), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Text("IN IMMEDIATE DANGER?", color = Color(0xFF9D2020), fontWeight = FontWeight.Bold)
-                    Text("Call SAPS emergency services on 10111. For GBV support, call 0800 428 428.", color = Ink, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 7.dp))
+                    Text("Call SAPS emergency services on 10111. From a cellphone, 112 may be available. For GBV support, call 0800 428 428.", color = Ink, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 7.dp))
                     Spacer(Modifier.height(12.dp))
                     DialButton("Call SAPS 10111", "10111")
                     Spacer(Modifier.height(8.dp))
                     DialButton("Call GBV Command Centre", "0800428428")
+                    Spacer(Modifier.height(8.dp))
+                    DialButton("Call emergency from cellphone — 112", "112")
                 }
             }
         }
-        item { SectionTitle("PERSONAL SAFETY CHECKLIST") }
-        item { Guideline("Choose one or two trusted people you can contact.") }
-        item { Guideline("Agree on a code word that means you need help.") }
-        item { Guideline("Keep important documents and essential medication accessible if safe to do so.") }
-        item { Guideline("If your device may be monitored, use a safer device when seeking help.") }
-        item { Text("Trusted-contact alerts, live location sharing and automated SOS are not active in this preview.", color = Muted, fontSize = 11.sp) }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(15.dp)) {
+                    Text("MY SAFETY PLAN", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("$completed of ${planItems.size} steps considered", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 7.dp))
+                    LinearProgressIndicator(progress = { completed.toFloat() / planItems.size.toFloat() }, modifier = Modifier.fillMaxWidth(), color = Purple)
+                    Spacer(Modifier.height(8.dp))
+                    planItems.forEachIndexed { index, label ->
+                        Row(Modifier.fillMaxWidth().clickable { checked[index] = !checked[index] }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked[index], onCheckedChange = { checked[index] = it })
+                            Text(label, color = Ink, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Text("This checklist is session-only in this preview. It is not saved or sent anywhere. Clear it by leaving and reopening this screen.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 5.dp))
+                }
+            }
+        }
+        item { Text("If your device may be monitored, using a safer device may reduce risk. Be aware that calls, messages and app use can leave traces on your device or account.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp) }
     }
 }
 
@@ -423,11 +448,26 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
                 }
             }
         }
+        item { ResourceInfoCard("PROFESSIONAL COUNSELLING", "A directory of credential-checked counsellors and safe appointment requests is planned. No counsellor is connected to this preview, and no live counselling is available yet.") }
+        item { ResourceInfoCard("LEGAL HELP", "We are preparing reviewed South African information about protection orders, legal support and referral options. This preview does not provide legal advice or submit legal applications.") }
+        item { ResourceInfoCard("NGO PARTNERS", "Approved organisations will be able to maintain verified service details and referral pathways through a future NGO Portal. Partner onboarding is not active yet.") }
+        item { ResourceInfoCard("SCHOOL SAFETY & SAFETALK KIDS", "Age-appropriate reporting and support pathways are planned. These features will only launch after child-safeguarding, privacy and specialist legal reviews.") }
         item {
             Text("SafeTalk ZA is not an emergency response service and is not yet connected to counsellors or shelters. Calling a listed number opens your phone dialler; you choose whether to place the call.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
+@Composable
+private fun ResourceInfoCard(title: String, description: String) {
+    Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
+        Column(Modifier.fillMaxWidth().padding(15.dp)) {
+            Text(title, color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(description, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("PLANNED — NOT LIVE", color = Color(0xFF8A5A12), fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
 @Composable
 private fun HelpCard(title: String, description: String, number: String) {
     val context = LocalContext.current
