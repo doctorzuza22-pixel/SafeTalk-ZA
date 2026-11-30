@@ -39,7 +39,9 @@ This roadmap records the agreed feature scope. Features are not considered produ
 - Interactive, session-only safety checklist with seven prompts and completion progress; it does not save sensitive answers.
 - Help screen now explains the planned counselling, legal-help, NGO, school-safety and SafeTalk Kids pathways without pretending those services are live.
 - Language selector scaffold for English, isiZulu, isiXhosa, Sesotho, Setswana, Sepedi, isiNdebele, Afrikaans, siSwati, Tshivenda and Xitsonga. Translation must be reviewed by fluent speakers before being advertised as available.
-- Build and test the Android preview on real devices.
+- Build and test the Android app on real devices.
+- Encrypted written Evidence Locker is implemented locally using Android Keystore and AES-GCM; device testing and optional biometric/PIN protection remain outstanding.
+- SafeTalk ZA branded in-app logo and Android launcher icon are now included.
 
 **Acceptance:** emergency actions clearly disclose what happens; no silent SMS, GPS or SOS; no sensitive values stored in plaintext; offline guidance opens in airplane mode.
 
@@ -96,7 +98,7 @@ Before public launch, complete a POPIA assessment and privacy notice, data-prote
 
 | Area | Status |
 |---|---|
-| Android UI preview | In progress |
+| Android app UI | In progress; branded logo and launcher icon added |
 | Emergency dialler shortcuts | Prototype present |
 | Trusted-contact SMS | Manual SMS draft prototype; user must send |
 | SafeWord | Guidance/session-only field; not stored |
@@ -105,11 +107,11 @@ Before public launch, complete a POPIA assessment and privacy notice, data-prote
 | Shelter directory | Referral-first finder prototype with national helpline and official shelter-list link; individual listings and availability not integrated |
 | Live counselling | Not connected |
 | AI support | Not connected |
-| Evidence Locker | Not implemented |
+| Evidence Locker | Encrypted written notes stored locally; photo evidence and biometric/PIN protection not yet implemented |
 | School Safety | Roadmap and clearly labelled planned-service information card |
 | SafeTalk Kids | Roadmap and clearly labelled planned-service information card |
 | NGO Portal | Roadmap and clearly labelled planned-service information card |
-| Secure backend and accounts | Not implemented |
+| Secure backend and accounts | Firebase project setup and integration pending |
 
 ## Release rule
 
