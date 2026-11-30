@@ -50,6 +50,7 @@ private fun SafeTalkApp() {
     var reportDetails by remember { mutableStateOf("") }
     var reportType by remember { mutableStateOf("Bullying or harassment") }
     var submitted by remember { mutableStateOf(false) }
+    var selectedLanguage by remember { mutableStateOf("English") }
 
     MaterialTheme(
         colorScheme = lightColorScheme(primary = Purple, secondary = Violet, background = SurfaceSoft, surface = Color.White)
@@ -94,7 +95,7 @@ private fun SafeTalkApp() {
                         Tab.Talk -> TalkScreen(onCompose = { showCompose = true })
                         Tab.Community -> CommunityScreen(onCompose = { showCompose = true })
                         Tab.Safety -> SafetyScreen()
-                        Tab.Help -> HelpScreen()
+                        Tab.Help -> HelpScreen(language = selectedLanguage, onLanguageChange = { selectedLanguage = it })
                     }
                 }
             }
@@ -271,6 +272,9 @@ private fun CommunityScreen(onCompose: () -> Unit) {
 
 @Composable
 private fun PanicScreen(onBack: () -> Unit) {
+    var trustedPhone by remember { mutableStateOf("") }
+    var safeWord by remember { mutableStateOf("") }
+    val context = LocalContext.current
     LazyColumn(
         contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -293,6 +297,37 @@ private fun PanicScreen(onBack: () -> Unit) {
         item { EmergencyAction("Emergency from a cellphone", "112", "Call 112") }
         item { EmergencyAction("South African Police Service", "10111", "Call SAPS 10111") }
         item { EmergencyAction("GBV Command Centre", "0800428428", "Call GBV support") }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("TRUSTED CONTACT — MANUAL SOS", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Add a trusted person's mobile number. SafeTalk will open your SMS app with a draft; you review and send it yourself. No message or location is sent automatically.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedTextField(value = trustedPhone, onValueChange = { trustedPhone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Trusted contact mobile number") }, singleLine = true)
+                    OutlinedButton(onClick = {
+                        val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$trustedPhone")).putExtra("sms_body", "I need help. Please contact me as soon as you can.")
+                        context.startActivity(sms)
+                    }, enabled = trustedPhone.trim().length >= 7, modifier = Modifier.fillMaxWidth()) { Text("Prepare help message") }
+                }
+            }
+        }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("SAFEWORD — AGREE ON A CODE", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Choose a private code word with someone you trust. If you send or say it, they should know what action you agreed on. Do not use an obvious word or share it publicly.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedTextField(value = safeWord, onValueChange = { safeWord = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Your agreed code word (this session only)") }, singleLine = true)
+                    Text("For your safety, this preview does not save the code word or notify anyone.", color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+        item {
+            Surface(color = Color(0xFFF2ECFB), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("OFFLINE SAFETY GUIDE", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("This guidance is included in the app and remains available without mobile data. Calls and SMS still depend on your phone network. If your device may be monitored, use a safer device when possible.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
         item {
             Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp)) {
@@ -353,8 +388,25 @@ private fun DialButton(label: String, number: String) {
 }
 
 @Composable
-private fun HelpScreen() {
+private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
+    var languageMenuOpen by remember { mutableStateOf(false) }
+    val languages = listOf("English", "isiZulu", "isiXhosa", "Sesotho", "Setswana", "Sepedi", "isiNdebele", "Afrikaans", "siSwati", "Tshivenda", "Xitsonga")
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp)) {
+                    Text("APP LANGUAGE", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Box {
+                        OutlinedButton(onClick = { languageMenuOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Language: $language") }
+                        DropdownMenu(expanded = languageMenuOpen, onDismissRequest = { languageMenuOpen = false }) {
+                            languages.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { onLanguageChange(option); languageMenuOpen = false }) }
+                        }
+                    }
+                    Text("Language selection is being added in reviewed translation batches. The current preview's main content remains in English.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+            }
+        }
         item {
             Text("Support & Resources", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("Help is available. If you are in immediate danger, call emergency services.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
