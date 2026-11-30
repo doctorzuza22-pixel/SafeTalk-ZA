@@ -51,6 +51,7 @@ private fun SafeTalkApp() {
     var reportType by remember { mutableStateOf("Bullying or harassment") }
     var submitted by remember { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf("English") }
+    val context = LocalContext.current
 
     MaterialTheme(
         colorScheme = lightColorScheme(primary = Purple, secondary = Violet, background = SurfaceSoft, surface = Color.White)
@@ -90,7 +91,10 @@ private fun SafeTalkApp() {
                             onTalk = { selected = Tab.Talk },
                             onReport = { showReport = true },
                             onSafety = { showPanic = true },
-                            onHelp = { selected = Tab.Help }
+                            onHelp = { selected = Tab.Help },
+                            onDonate = {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.backabuddy.co.za/campaign/safetalk-za")))
+                            }
                         )
                         Tab.Talk -> TalkScreen(onCompose = { showCompose = true })
                         Tab.Community -> CommunityScreen(onCompose = { showCompose = true })
@@ -125,7 +129,7 @@ private fun Header() {
 }
 
 @Composable
-private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () -> Unit, onHelp: () -> Unit) {
+private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () -> Unit, onHelp: () -> Unit, onDonate: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Color(0xFF35117F)).padding(horizontal = 22.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -139,9 +143,9 @@ private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () ->
             Text("🛡️", fontSize = 66.sp)
         }
         Text("SafeTalk ZA", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-        Text("You are safe here.\n24/7 confidential support.", color = Color.White.copy(alpha = .92f), fontSize = 17.sp, lineHeight = 25.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("A place to find safety information\nand support options.", color = Color.White.copy(alpha = .92f), fontSize = 17.sp, lineHeight = 25.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        Text("🇿🇦  GBV Safe Chat  •  Confidential  •  Anonymous", color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("🇿🇦  GBV support information  •  South Africa  •  Preview", color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = onTalk,
@@ -164,10 +168,11 @@ private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () ->
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("🔒", fontSize = 20.sp)
                 Spacer(Modifier.width(10.dp))
-                Text("Your safety is our priority.\nEverything is confidential.", color = Color(0xFF24133F), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
+                Text("Your safety matters.\nThis preview does not send messages or alerts.", color = Color(0xFF24133F), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
             }
         }
         TextButton(onClick = onHelp) { Text("Support & Resources", color = Color.White) }
+        TextButton(onClick = onDonate) { Text("♥  Support SafeTalk ZA — Donate", color = Color.White, fontWeight = FontWeight.Bold) }
     }
 }
 @Composable
@@ -448,6 +453,7 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
         item { HelpCard("Crime Stop", "Anonymous crime tip-offs • Not for emergencies", "0860010111") }
         item { HelpCard("ER24", "Private emergency medical response", "084124") }
         item { HelpCard("Netcare 911", "Private emergency medical response", "082911") }
+        item { DonationCard() }
         item { ShelterFinderCard() }
         item { ResourceInfoCard("PROFESSIONAL COUNSELLING", "A directory of credential-checked counsellors and safe appointment requests is planned. No counsellor is connected to this preview, and no live counselling is available yet.") }
         item { ResourceInfoCard("LEGAL HELP", "We are preparing reviewed South African information about protection orders, legal support and referral options. This preview does not provide legal advice or submit legal applications.") }
@@ -458,6 +464,23 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
         }
     }
 }
+@Composable
+private fun DonationCard() {
+    val context = LocalContext.current
+    Surface(color = Color(0xFFF2ECFB), shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("SUPPORT OUR MISSION", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("Your contribution supports community meal outreach for people experiencing homelessness, SafeTalk ZA development and operating costs, and reasonable support for the founder's time and project expenses.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Please read the campaign details to understand how funds may be used. Donations are voluntary and are not emergency assistance.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Button(onClick = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.backabuddy.co.za/campaign/safetalk-za")))
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("Donate via BackaBuddy")
+            }
+        }
+    }
+}
+
 @Composable
 private fun ShelterFinderCard() {
     val context = LocalContext.current
