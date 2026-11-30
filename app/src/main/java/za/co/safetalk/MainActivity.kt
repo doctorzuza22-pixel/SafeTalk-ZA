@@ -270,6 +270,55 @@ private fun CommunityScreen(onCompose: () -> Unit) {
 }
 
 @Composable
+private fun PanicScreen(onBack: () -> Unit) {
+    LazyColumn(
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("I need help now", color = Color(0xFFB51F36), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Choose the safest way to reach help. These buttons open your phone dialler; they do not automatically place a call or send your location.",
+                color = Muted, fontSize = 13.sp, lineHeight = 19.sp
+            )
+        }
+        item {
+            Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("IF YOU ARE IN IMMEDIATE DANGER", color = Color(0xFF9E1B2F), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Move to a safer public place if you can do so safely. If speaking is unsafe, consider whether texting a trusted person is safer.", color = Ink, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 7.dp))
+                }
+            }
+        }
+        item { EmergencyAction("Emergency from a cellphone", "112", "Call 112") }
+        item { EmergencyAction("South African Police Service", "10111", "Call SAPS 10111") }
+        item { EmergencyAction("GBV Command Centre", "0800428428", "Call GBV support") }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("A note about your safety", color = Purple, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("SafeTalk ZA is not an emergency dispatch service. No alert, location or message is sent when you open these dialler links. A trusted-contact SOS feature will only be introduced after secure setup and testing.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+        item { OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to SafeTalk") } }
+    }
+}
+
+@Composable
+private fun EmergencyAction(title: String, number: String, buttonLabel: String) {
+    Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
+        Column(Modifier.fillMaxWidth().padding(15.dp)) {
+            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(number, color = Purple, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
+            Spacer(Modifier.height(9.dp))
+            DialButton(buttonLabel, number)
+        }
+    }
+}
+
+@Composable
 private fun SafetyScreen() {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Your safety", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
