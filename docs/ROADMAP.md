@@ -55,7 +55,8 @@ This roadmap records the agreed feature scope. Features are not considered produ
 
 ### Phase 3 — Shelter and professional support network
 
-- Safe Shelter Finder with verified organisation profiles, service areas, accessibility, eligibility and safe contact preferences.
+- Safe Shelter Finder prototype: province selector, optional town/city field, national 24-hour shelter helpline call action and link to the National Shelter Movement's shelter list. The selected location stays on-screen only and is not transmitted.
+- Next: onboard and verify individual providers, safe contact preferences, service areas, eligibility, accessibility and intake availability before displaying individual shelter profiles.
 - Professional Counselling directory and appointment requests with credential checks and clear availability.
 - NGO Portal for approved organisations to maintain their own verified services and referral status.
 - Legal Help directory with reviewed South African legal information, protection-order guidance and referral pathways.
@@ -101,7 +102,7 @@ Before public launch, complete a POPIA assessment and privacy notice, data-prote
 | SafeWord | Guidance/session-only field; not stored |
 | Offline safety guidance | Bundled guidance plus interactive session-only safety checklist |
 | Language selector | Selection scaffold; translations not yet complete |
-| Shelter directory | Not connected; verified providers required |
+| Shelter directory | Referral-first finder prototype with national helpline and official shelter-list link; individual listings and availability not integrated |
 | Live counselling | Not connected |
 | AI support | Not connected |
 | Evidence Locker | Not implemented |
