@@ -424,7 +424,27 @@ private fun EvidenceLockerScreen() {
             if (entries.isEmpty()) item { Text("No saved notes yet.", color = Muted, fontSize = 13.sp) }
             items(entries, key = { it.first }) { entry ->
                 val parts = entry.second.split('\n', limit = 2)
-                Surface(color = Color.White, shape = RoundedCornerShape(15.dp)) { Column(Modifier.fillMaxWidth().padding(14.dp)) { Text(parts.getOrElse(1) { "" }, color = Ink, fontSize = 13.sp); TextButton(onClick = { EvidenceNoteVault.delete(context.filesDir, entry.first); status = "Note deleted."; refresh++ }) { Text("Delete note") } } }
+                Surface(color = Color.White, shape = RoundedCornerShape(15.dp)) {
+                    var showShareWarning by remember(entry.first) { mutableStateOf(false) }
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(parts.getOrElse(1) { "" }, color = Ink, fontSize = 13.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { showShareWarning = true }) { Text("Share / export") }
+                            TextButton(onClick = { EvidenceNoteVault.delete(context.filesDir, entry.first); status = "Note deleted."; refresh++ }) { Text("Delete note") }
+                        }
+                    }
+                    if (showShareWarning) AlertDialog(
+                        onDismissRequest = { showShareWarning = false },
+                        title = { Text("Share sensitive evidence?") },
+                        text = { Text("This note will leave SafeTalk and be handed to another app. The receiving app or person may copy, store or forward it. Continue only if the destination is trusted and sharing is safe.") },
+                        confirmButton = { TextButton(onClick = {
+                            val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, parts.getOrElse(1) { "" })
+                            context.startActivity(Intent.createChooser(share, "Share evidence note"))
+                            showShareWarning = false
+                        }) { Text("Continue to share") } },
+                        dismissButton = { TextButton(onClick = { showShareWarning = false }) { Text("Cancel") } }
+                    )
+                }
             }
             item { OutlinedButton(onClick = { changePin = !changePin }, modifier = Modifier.fillMaxWidth()) { Text(if (changePin) "Cancel PIN change" else "Change Locker PIN") } }
             if (changePin) {
@@ -434,7 +454,7 @@ private fun EvidenceLockerScreen() {
                 item { Button(onClick = { if (!LockerPinStore.verify(context, oldPin)) status = "Current PIN is incorrect." else if (newPin.length < 6 || newPin != confirmNewPin) status = "New PIN must be at least 6 digits and match." else { LockerPinStore.setPin(context, newPin); oldPin = ""; newPin = ""; confirmNewPin = ""; changePin = false; status = "PIN changed. There is no recovery." } }, modifier = Modifier.fillMaxWidth()) { Text("Save new PIN") } }
             }
             item { Text("Uninstalling SafeTalk ZA or clearing app data permanently deletes all Locker notes and the encryption key. There is no recovery.", color = Color(0xFF9E1B2F), fontSize = 11.sp) }
-            item { Text("Share/export is not enabled. Do not copy sensitive evidence into untrusted apps or services.", color = Muted, fontSize = 11.sp) }
+            item { Text("Exported notes leave SafeTalk. The receiving app or person may copy or forward them; share only when safe.", color = Muted, fontSize = 11.sp) }
         }
     }
 }
@@ -596,7 +616,7 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
         item { HelpCard("Crime Stop", "Anonymous crime tip-offs • Not for emergencies", "0860010111") }
         item { HelpCard("ER24", "Private emergency medical response", "084124") }
         item { HelpCard("Netcare 911", "Private emergency medical response", "082911") }
-        item { ShelterFinderCard() }
+        item { ShelterDirectoryCard() }
         item { PrivacyCard() }
         item { ResourceInfoCard("PROFESSIONAL COUNSELLING", "A directory of credential-checked counsellors and safe appointment requests is planned. No counsellor is connected to this preview, and no live counselling is available yet.") }
         item { ResourceInfoCard("LEGAL HELP", "We are preparing reviewed South African information about protection orders, legal support and referral options. This preview does not provide legal advice or submit legal applications.") }
@@ -625,52 +645,16 @@ private fun DonationCard() {
 }
 
 @Composable
-private fun ShelterFinderCard() {
+private fun ShelterDirectoryCard() {
     val context = LocalContext.current
-    var province by remember { mutableStateOf("Select province") }
-    var provinceMenu by remember { mutableStateOf(false) }
-    var town by remember { mutableStateOf("") }
-    val provinces = listOf("Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape")
-    Surface(color = Color.White, shape = RoundedCornerShape(17.dp), shadowElevation = 1.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("SAFE SHELTER FINDER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Find a safe referral route without exposing shelter addresses. Shelter intake and availability must be confirmed directly by the service.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-            Box {
-                OutlinedButton(onClick = { provinceMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(province) }
-                DropdownMenu(expanded = provinceMenu, onDismissRequest = { provinceMenu = false }) {
-                    provinces.forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { province = item; provinceMenu = false }) }
-                }
-            }
-            OutlinedTextField(value = town, onValueChange = { town = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Town or city (optional)") }, singleLine = true)
-            Text("NATIONAL 24-HOUR SHELTER HELPLINE", color = Ink, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Text("0800 001 005", color = Purple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("National Shelter Movement of South Africa — call to request a referral and confirm current availability. You can also use the official shelter list online.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-            Button(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:0800001005"))) }, modifier = Modifier.fillMaxWidth()) { Text("Call shelter helpline") }
-            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nsmsa.org.za/shelter-list/"))) }, modifier = Modifier.fillMaxWidth()) { Text("Open official shelter list") }
-            Text("Your selected province and town are not sent anywhere in this preview. No shelter address, bed availability or booking is shown. Ask the helpline about safe contact methods before sharing your details.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-        }
-    }
-}
-
-@Composable
-private fun PrivacyCard() {
-    val context = LocalContext.current
-    var confirm by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
     Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("PRIVACY", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text("Phase 1 has no SafeTalk account, cloud sync or location collection. Locker notes and PIN settings stay in app-private storage on this device. External links open third-party services with their own privacy policies.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
-            Text("Deleting local data permanently removes Locker notes, the PIN and encryption key. This cannot be undone.", color = Color(0xFF9E1B2F), fontSize = 11.sp)
-            Button(onClick = { confirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F36)), modifier = Modifier.fillMaxWidth()) { Text("Delete all local data") }
-            if (status.isNotBlank()) Text(status, color = Purple, fontSize = 12.sp)
+            Text("SHELTER DIRECTORY", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("SafeTalk does not list shelter addresses, confirm bed availability or make bookings. Use the National Shelter Movement's official directory and contact the service directly to check safe referral options.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nsmsa.org.za/shelter-list/"))) }, modifier = Modifier.fillMaxWidth()) { Text("Open official shelter directory") }
+            Text("This link opens an external website. SafeTalk is not connected to shelter intake or booking.", color = Muted, fontSize = 11.sp)
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Delete all local data?") }, text = { Text("This permanently deletes all Evidence Locker notes, the PIN and the encryption key. There is no recovery.") }, confirmButton = { TextButton(onClick = {
-        runCatching { EvidenceNoteVault.deleteAll(context.filesDir); LockerPinStore.clear(context); LockerSession.lock() }
-            .onSuccess { status = "All local SafeTalk data was deleted."; confirm = false }
-            .onFailure { status = "Deletion could not be confirmed. Check the device." }
-    }) { Text("Delete permanently") } }, dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }
 
 @Composable
@@ -679,7 +663,7 @@ private fun ResourceInfoCard(title: String, description: String) {
         Column(Modifier.fillMaxWidth().padding(15.dp)) {
             Text(title, color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text(description, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp))
-            Text("PLANNED — NOT LIVE", color = Color(0xFF8A5A12), fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("COMING SOON • NOT LIVE YET", color = Purple, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
