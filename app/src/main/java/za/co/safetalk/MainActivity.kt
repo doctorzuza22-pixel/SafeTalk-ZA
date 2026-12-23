@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Help
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.ExitToApp
 import kotlinx.coroutines.delay
@@ -133,7 +134,7 @@ private fun SafeTalkApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Header(onQuickExit = { LockerSession.lock(); selected = Tab.Home; showReport = false; showPanic = false; showCommunity = false; quickExit = true })
+                Header(onQuickExit = { LockerSession.lock(); selected = Tab.Home; showReport = false; reportDetails = ""; submitted = false; reportType = "Bullying or harassment"; showPanic = false; showCommunity = false; quickExit = true })
                 when {
                     showPanic -> PanicScreen(onBack = { showPanic = false })
                     showReport -> ReportScreen(
@@ -728,7 +729,7 @@ private fun ReportScreen(type: String, onType: (String) -> Unit, details: String
 @Composable
 private fun Guideline(text: String) {
     Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.Top) {
-        Text("✓", color = Purple, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Purple, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Text(text, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
     }
