@@ -227,8 +227,8 @@ private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () ->
                 Icon(Icons.Filled.Chat, contentDescription = null); Spacer(Modifier.width(9.dp)); Text("Talk to Someone", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
         }
-        item { ActionCard("Safety Plan", "Think through safer options at your own pace.", "🛡", onSafety) }
-        item { ActionCard("Support & Resources", "Emergency numbers, shelter referrals and guidance.", "♡", onHelp) }
+        item { HomeActionCard("Safety Plan", "Think through safer options at your own pace.", Icons.Filled.Shield, onSafety) }
+        item { HomeActionCard("Support & Resources", "Emergency numbers, shelter referrals and guidance.", Icons.Filled.Favorite, onHelp) }
         item {
             Surface(color = Color(0xFFBDA4E7), shape = RoundedCornerShape(14.dp)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -240,6 +240,20 @@ private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () ->
         }
         item { TextButton(onClick = onReport) { Text("Save a report draft", color = Color.White) } }
         item { TextButton(onClick = onDonate) { Text("Support SafeTalk ZA — Donate", color = Color.White, fontWeight = FontWeight.Bold) } }
+    }
+}
+
+@Composable
+private fun HomeActionCard(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Surface(color = Color.White, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = Purple, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(description, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+        }
     }
 }
 
