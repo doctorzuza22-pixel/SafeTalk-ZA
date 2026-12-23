@@ -98,7 +98,7 @@ Before public launch, complete a POPIA assessment and privacy notice, data-prote
 
 | Area | Status |
 |---|---|
-| Android app UI | In progress; branded logo and launcher icon added |
+| Android app UI | 0.3.1 visual polish in progress; purple brand, five-tab navigation, Material icons, scrollable home and Quick Exit |
 | Emergency dialler shortcuts | Prototype present |
 | Trusted-contact SMS | Manual SMS draft prototype; user must send |
 | SafeWord | Guidance/session-only field; not stored |
