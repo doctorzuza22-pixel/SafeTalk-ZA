@@ -94,7 +94,10 @@ private fun SafeTalkApp() {
     ) {
         if (showSplash) {
             Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
-                Image(painter = painterResource(R.drawable.safetalk_full_logo), contentDescription = "SafeTalk ZA", modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Image(painter = painterResource(R.drawable.safetalk_symbol), contentDescription = "SafeTalk ZA purple shield, chat bubble and rainbow heart", modifier = Modifier.size(250.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    Text("SafeTalk ZA", fontSize = 38.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(brush = Brush.linearGradient(listOf(Purple, Violet, Color(0xFFE83D8D), Color(0xFF13A7D8)))))
+                }
             }
         } else if (quickExit) {
             WeatherExitScreen()
