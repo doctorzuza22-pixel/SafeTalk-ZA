@@ -22,6 +22,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Emergency
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Help
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.ExitToApp
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,13 +58,27 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String, val symbol: String) {
-    Home("Home", "⌂"), Talk("Talk", "♡"), Community("Community", "◎"), Safety("Safety", "✚"), Locker("Locker", "▣"), Help("Help", "?")
+private enum class Tab(val label: String) { Home("Home"), Talk("Talk"), Safety("Safety"), Locker("Locker"), Help("Help") }
+
+@Composable
+private fun TabIcon(tab: Tab) {
+    val image = when (tab) {
+        Tab.Home -> Icons.Filled.Home
+        Tab.Talk -> Icons.Filled.Chat
+        Tab.Safety -> Icons.Filled.Shield
+        Tab.Locker -> Icons.Filled.Lock
+        Tab.Help -> Icons.Filled.Help
+    }
+    Icon(image, contentDescription = tab.label)
 }
 
 @Composable
 private fun SafeTalkApp() {
     var selected by remember { mutableStateOf(Tab.Home) }
+    var quickExit by remember { mutableStateOf(false) }
+    var showSplash by remember { mutableStateOf(true) }
+    var showCommunity by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(1100); showSplash = false }
     var showReport by remember { mutableStateOf(false) }
     var showCompose by remember { mutableStateOf(false) }
     var showPanic by remember { mutableStateOf(false) }
@@ -67,16 +92,22 @@ private fun SafeTalkApp() {
     MaterialTheme(
         colorScheme = lightColorScheme(primary = Purple, secondary = Violet, background = SurfaceSoft, surface = Color.White)
     ) {
-        Scaffold(
+        if (showSplash) {
+            Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
+                Image(painter = painterResource(R.drawable.safetalk_full_logo), contentDescription = "SafeTalk ZA", modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            }
+        } else if (quickExit) {
+            WeatherExitScreen()
+        } else Scaffold(
             containerColor = SurfaceSoft,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = selected == tab,
-                            onClick = { selected = tab; showReport = false; showCompose = false; showPanic = false },
-                            icon = { Text(tab.symbol, fontSize = 21.sp, fontWeight = FontWeight.SemiBold) },
-                            label = { Text(tab.label, fontSize = 10.sp) },
+                            onClick = { selected = tab; showReport = false; showCompose = false; showPanic = false; showCommunity = false },
+                            icon = { TabIcon(tab) },
+                            label = { Text(tab.label, fontSize = 10.sp, maxLines = 1, softWrap = false) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Purple, selectedTextColor = Purple, indicatorColor = Color(0xFFEFE7FC))
                         )
                     }
@@ -84,7 +115,7 @@ private fun SafeTalkApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                if (selected != Tab.Home || showReport || showCompose || showPanic) Header()
+                Header(onQuickExit = { quickExit = true })
                 when {
                     showPanic -> PanicScreen(onBack = { showPanic = false })
                     showReport -> ReportScreen(
@@ -107,8 +138,7 @@ private fun SafeTalkApp() {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.backabuddy.co.za/campaign/safetalk-za")))
                             }
                         )
-                        Tab.Talk -> TalkScreen(onCompose = { showCompose = true })
-                        Tab.Community -> CommunityScreen(onCompose = { showCompose = true })
+                        Tab.Talk -> if (showCommunity) CommunityScreen(onCompose = { showCompose = true }) else TalkScreen(onCompose = { showCompose = true }, onCommunity = { showCommunity = true })
                         Tab.Safety -> SafetyScreen()
                         Tab.Locker -> EvidenceLockerScreen()
                         Tab.Help -> HelpScreen(language = selectedLanguage, onLanguageChange = { selectedLanguage = it })
@@ -120,7 +150,7 @@ private fun SafeTalkApp() {
 }
 
 @Composable
-private fun Header() {
+private fun Header(onQuickExit: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -130,7 +160,7 @@ private fun Header() {
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(R.drawable.safetalk_logo),
+                painter = painterResource(R.drawable.safetalk_symbol),
                 contentDescription = "SafeTalk ZA shield and heart logo",
                 modifier = Modifier.size(34.dp)
             )
@@ -138,61 +168,75 @@ private fun Header() {
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Text("SafeTalk ZA", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("GBV For Everyone", color = Muted, fontSize = 11.sp)
+            Text("GBV support • South Africa • Private & Free", color = Muted, fontSize = 10.sp, maxLines = 1)
         }
-
+        TextButton(onClick = onQuickExit, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)) {
+            Icon(Icons.Filled.ExitToApp, contentDescription = "Quick Exit", tint = Purple)
+            Text("Exit", color = Purple, fontSize = 11.sp)
+        }
     }
 }
 
 @Composable
 private fun HomeScreen(onTalk: () -> Unit, onReport: () -> Unit, onSafety: () -> Unit, onHelp: () -> Unit, onDonate: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF35117F)).padding(horizontal = 22.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF35117F)),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(18.dp))
-        Box(
-            Modifier.size(112.dp).background(Color.White.copy(alpha = .10f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(R.drawable.safetalk_logo),
-                contentDescription = "SafeTalk ZA logo",
-                modifier = Modifier.size(82.dp)
-            )
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.safetalk_symbol), contentDescription = "SafeTalk ZA shield and rainbow heart", modifier = Modifier.size(76.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            }
+            Text("SafeTalk ZA", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text("GBV support • South Africa • Private & Free", color = Color.White.copy(alpha = .95f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        Text("SafeTalk ZA", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-        Text("A place to find safety information\nand support options.", color = Color.White.copy(alpha = .92f), fontSize = 17.sp, lineHeight = 25.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.height(4.dp))
-        Text("🇿🇦  Safety and support  •  South Africa", color = Color.White, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = onTalk,
-            modifier = Modifier.fillMaxWidth().height(78.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6416E8), contentColor = Color.White)
-        ) {
-            Text("▣  Talk To Someone", fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        }
-        Button(
-            onClick = onSafety,
-            modifier = Modifier.fillMaxWidth().height(78.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE51F43), contentColor = Color.White)
-        ) {
-            Text("♢  Panic  |  I Need Help", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.weight(1f))
-        Surface(color = Color(0xFFBDA4E7), shape = RoundedCornerShape(14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("🔒", fontSize = 20.sp)
-                Spacer(Modifier.width(10.dp))
-                Text("Your safety matters.\nEmergency actions open your phone dialler. No alert is sent automatically.", color = Color(0xFF24133F), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
+        item {
+            Button(onClick = onSafety, modifier = Modifier.fillMaxWidth().height(84.dp), shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE51F43), contentColor = Color.White)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Filled.Emergency, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("PANIC  •  I NEED HELP", fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    Text("Tap for emergency options", fontSize = 12.sp)
+                }
             }
         }
-        TextButton(onClick = onHelp) { Text("Support & Resources", color = Color.White) }
-        TextButton(onClick = onDonate) { Text("♥  Support SafeTalk ZA — Donate", color = Color.White, fontWeight = FontWeight.Bold) }
+        item {
+            Button(onClick = onTalk, modifier = Modifier.fillMaxWidth().height(68.dp), shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7544D2), contentColor = Color.White)) {
+                Icon(Icons.Filled.Chat, contentDescription = null); Spacer(Modifier.width(9.dp)); Text("Talk to Someone", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        item { ActionCard("Safety Plan", "Think through safer options at your own pace.", "🛡", onSafety) }
+        item { ActionCard("Support & Resources", "Emergency numbers, shelter referrals and guidance.", "♡", onHelp) }
+        item {
+            Surface(color = Color(0xFFBDA4E7), shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFF24133F))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Your safety matters. Emergency actions open your phone dialler. No alert is sent automatically.", color = Color(0xFF24133F), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp)
+                }
+            }
+        }
+        item { TextButton(onClick = onReport) { Text("Save a report draft", color = Color.White) } }
+        item { TextButton(onClick = onDonate) { Text("Support SafeTalk ZA — Donate", color = Color.White, fontWeight = FontWeight.Bold) } }
+    }
+}
+
+@Composable
+private fun WeatherExitScreen() {
+    Box(Modifier.fillMaxSize().background(Color(0xFFF7F8FA)).padding(24.dp), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxWidth().padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.WbSunny, contentDescription = null, tint = Color(0xFF65758B), modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Weather", color = Color(0xFF263445), fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text("Local weather", color = Color(0xFF536273), fontSize = 16.sp)
+            Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
+                Text("Weather information is available in your device's weather app.", color = Color(0xFF536273), fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(18.dp))
+            }
+        }
     }
 }
 
@@ -373,9 +417,11 @@ private fun ActionCard(title: String, subtitle: String, symbol: String, onClick:
 }
 
 @Composable
-private fun TalkScreen(onCompose: () -> Unit) {
+private fun TalkScreen(onCompose: () -> Unit, onCommunity: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
+            Text("Talk & Community", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = onCommunity, modifier = Modifier.fillMaxWidth()) { Text("Open Community") }
             Text("Anonymous Chat", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text("Private support options", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         }
