@@ -3,6 +3,20 @@ package za.co.safetalk
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricManager.Authenticators
+import java.security.SecureRandom
+import java.security.MessageDigest
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import android.util.Base64
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
@@ -51,11 +65,13 @@ private val Ink = Color(0xFF211B2D)
 private val Muted = Color(0xFF777181)
 private val SurfaceSoft = Color(0xFFF7F4FC)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         setContent { SafeTalkApp() }
     }
+    override fun onPause() { LockerSession.lock(); super.onPause() }
 }
 
 private enum class Tab(val label: String) { Home("Home"), Talk("Talk"), Safety("Safety"), Locker("Locker"), Help("Help") }
@@ -88,6 +104,7 @@ private fun SafeTalkApp() {
     var submitted by remember { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf("English") }
     val context = LocalContext.current
+    BackHandler(enabled = quickExit) { (context as? Activity)?.finishAffinity() }
 
     MaterialTheme(
         colorScheme = lightColorScheme(primary = Purple, secondary = Violet, background = SurfaceSoft, surface = Color.White)
@@ -118,7 +135,7 @@ private fun SafeTalkApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Header(onQuickExit = { quickExit = true })
+                Header(onQuickExit = { LockerSession.lock(); selected = Tab.Home; showReport = false; showCompose = false; showPanic = false; showCommunity = false; quickExit = true })
                 when {
                     showPanic -> PanicScreen(onBack = { showPanic = false })
                     showReport -> ReportScreen(
@@ -243,6 +260,50 @@ private fun WeatherExitScreen() {
     }
 }
 
+private object LockerSession {
+    var unlocked by mutableStateOf(false)
+        private set
+    fun unlock() { unlocked = true }
+    fun lock() { unlocked = false }
+}
+
+private object LockerPinStore {
+    private const val PREFS = "safetalk_locker_security"
+    private const val SALT = "pin_salt"
+    private const val HASH = "pin_hash"
+    private const val BIOMETRIC = "biometric_enabled"
+    private const val ITERATIONS = 160000
+    fun hasPin(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).contains(HASH)
+    fun setPin(context: android.content.Context, pin: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val hash = derive(pin, salt)
+        context.getSharedPreferences(PREFS, 0).edit().putString(SALT, Base64.encodeToString(salt, Base64.NO_WRAP)).putString(HASH, Base64.encodeToString(hash, Base64.NO_WRAP)).apply()
+    }
+    fun verify(context: android.content.Context, pin: String): Boolean {
+        val p = context.getSharedPreferences(PREFS, 0)
+        return runCatching { MessageDigest.isEqual(Base64.decode(p.getString(HASH, "")!!, Base64.NO_WRAP), derive(pin, Base64.decode(p.getString(SALT, "")!!, Base64.NO_WRAP))) }.getOrDefault(false)
+    }
+    fun biometricEnabled(context: android.content.Context) = context.getSharedPreferences(PREFS, 0).getBoolean(BIOMETRIC, false)
+    fun setBiometricEnabled(context: android.content.Context, enabled: Boolean) { context.getSharedPreferences(PREFS, 0).edit().putBoolean(BIOMETRIC, enabled).apply() }
+    fun clear(context: android.content.Context) { context.getSharedPreferences(PREFS, 0).edit().clear().apply() }
+    private fun derive(pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, ITERATIONS, 256)
+        return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded } finally { spec.clearPassword() }
+    }
+}
+
+private fun showLockerBiometric(activity: FragmentActivity, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    if (BiometricManager.from(activity).canAuthenticate(Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
+        onFailure("Biometric unlock is unavailable. Use your Locker PIN."); return
+    }
+    val prompt = BiometricPrompt(activity, { it.run() }, object : BiometricPrompt.AuthenticationCallback() {
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { onSuccess() }
+        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { onFailure("Biometric authentication was not completed. Use your Locker PIN.") }
+    })
+    val info = BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Evidence Locker").setSubtitle("Confirm your identity").setNegativeButtonText("Use PIN").setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG).build()
+    prompt.authenticate(info)
+}
+
 /**
  * Stores short evidence notes as AES-256-GCM ciphertext in app-private storage.
  * The AES key is non-exportable and held by Android Keystore.
@@ -306,115 +367,74 @@ private object EvidenceNoteVault {
         require(fileName.matches(Regex("[a-fA-F0-9-]+\\.enc"))) { "Invalid note identifier" }
         File(File(filesDir, DIRECTORY), fileName).delete()
     }
+    fun deleteAll(filesDir: File) {
+        File(filesDir, DIRECTORY).deleteRecursively()
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null); if (containsAlias(KEY_ALIAS)) deleteEntry(KEY_ALIAS) }
+    }
 }
 
 @Composable
 private fun EvidenceLockerScreen() {
     val context = LocalContext.current
+    val activity = context as? FragmentActivity
+    var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var oldPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmNewPin by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var status by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(refresh) {
-        entries = runCatching { EvidenceNoteVault.readAll(context.filesDir) }
-            .getOrElse {
-                status = "The locker could not be opened on this device. Your saved notes have not been changed."
-                emptyList()
-            }
+    var biometric by remember { mutableStateOf(LockerPinStore.biometricEnabled(context)) }
+    var changePin by remember { mutableStateOf(false) }
+    LaunchedEffect(refresh, LockerSession.unlocked) {
+        entries = if (LockerSession.unlocked) runCatching { EvidenceNoteVault.readAll(context.filesDir) }.getOrElse { status = "Locker read failed."; emptyList() } else emptyList()
     }
-
-    LazyColumn(
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        item {
-            Text("My Evidence Locker", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Keep a private written record of an incident. This first version supports encrypted text notes only; photo and file evidence are not supported yet.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+    if (!LockerPinStore.hasPin(context)) {
+        LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Text("Set your Locker PIN", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+            item { Text("Choose 6–12 digits. The PIN is never stored in plain text; only a salted PBKDF2 hash is stored locally.", color = Muted, fontSize = 13.sp) }
+            item { OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("New PIN") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation()) }
+            item { OutlinedTextField(confirmPin, { confirmPin = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("Confirm PIN") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation()) }
+            item { Button(onClick = { if (pin.length < 6) status = "PIN must be at least 6 digits." else if (pin != confirmPin) status = "PINs do not match." else { LockerPinStore.setPin(context, pin); LockerSession.unlock(); status = "PIN created. There is no recovery." } }, modifier = Modifier.fillMaxWidth()) { Text("Set Locker PIN") } }
+            item { Text("NO PIN RECOVERY: If you forget your PIN, you cannot open your notes. Uninstalling the app or clearing its data permanently deletes notes and the encryption key.", color = Color(0xFF9E1B2F), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+            if (status.isNotBlank()) item { Text(status, color = Purple) }
         }
-        item {
-            Surface(color = Color(0xFFEDE7FA), shape = RoundedCornerShape(15.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("ON-DEVICE ENCRYPTION", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("Notes are encrypted with AES-GCM before being written to this app's private storage. The encryption key is held by Android Keystore. Nothing is uploaded or shared.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
-                }
+    } else if (!LockerSession.unlocked) {
+        LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Text("Evidence Locker locked", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+            item { OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("Locker PIN") }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation()) }
+            item { Button(onClick = { if (LockerPinStore.verify(context, pin)) { LockerSession.unlock(); pin = ""; status = "" } else { pin = ""; status = "Incorrect PIN. Try again." } }, modifier = Modifier.fillMaxWidth()) { Text("Unlock Locker") } }
+            if (biometric && activity != null) item { OutlinedButton(onClick = { showLockerBiometric(activity, { LockerSession.unlock(); status = "" }, { status = it }) }, modifier = Modifier.fillMaxWidth()) { Text("Unlock with biometrics") } }
+            if (status.isNotBlank()) item { Text(status, color = Color(0xFF9E1B2F), fontSize = 12.sp) }
+            item { Text("There is no PIN reset or recovery. If you forget it, notes cannot be opened. Uninstalling the app or clearing data permanently deletes notes and the encryption key.", color = Color(0xFF9E1B2F), fontSize = 12.sp, lineHeight = 18.sp) }
+        }
+    } else {
+        LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("My Evidence Locker", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); TextButton(onClick = { LockerSession.lock(); entries = emptyList(); note = "" }) { Text("Lock now") } } }
+            item { Text("Local-only encrypted text notes. No cloud backup or recovery. The Locker locks when the app is backgrounded.", color = Muted, fontSize = 13.sp) }
+            item { Surface(color = Color(0xFFEDE7FA), shape = RoundedCornerShape(15.dp)) { Text("AES-256-GCM encryption with an Android Keystore key. PIN protection uses a salted PBKDF2 hash; the plain PIN is never stored.", color = Ink, fontSize = 12.sp, modifier = Modifier.padding(14.dp)) } }
+            item { Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = biometric, onCheckedChange = { biometric = it; LockerPinStore.setBiometricEnabled(context, it) }); Text("Allow optional biometric unlock", color = Ink, fontSize = 12.sp) } }
+            item { Text("Biometrics are optional and require enrolled strong biometrics on this device. PIN remains available.", color = Muted, fontSize = 11.sp) }
+            item { OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, label = { Text("Write an evidence note") }) }
+            item { Button(onClick = { runCatching { EvidenceNoteVault.save(context.filesDir, System.currentTimeMillis().toString() + "\n" + note.trim()) }.onSuccess { note = ""; status = "Encrypted note saved on this device."; refresh++ }.onFailure { status = "Could not save note." } }, enabled = note.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Encrypt and save note") } }
+            if (status.isNotBlank()) item { Text(status, color = Purple) }
+            item { Text("SAVED NOTES (${entries.size})", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+            if (entries.isEmpty()) item { Text("No saved notes yet.", color = Muted, fontSize = 13.sp) }
+            items(entries, key = { it.first }) { entry ->
+                val parts = entry.second.split('\n', limit = 2)
+                Surface(color = Color.White, shape = RoundedCornerShape(15.dp)) { Column(Modifier.fillMaxWidth().padding(14.dp)) { Text(parts.getOrElse(1) { "" }, color = Ink, fontSize = 13.sp); TextButton(onClick = { EvidenceNoteVault.delete(context.filesDir, entry.first); status = "Note deleted."; refresh++ }) { Text("Delete note") } } }
             }
-        }
-        item {
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 5,
-                label = { Text("Write an evidence note") },
-                placeholder = { Text("What happened? Add dates or details you may need later. Avoid unnecessary names or addresses.") }
-            )
-            Spacer(Modifier.height(9.dp))
-            Button(
-                onClick = {
-                    runCatching {
-                        EvidenceNoteVault.save(context.filesDir, System.currentTimeMillis().toString() + "\n" + note.trim())
-                    }.onSuccess {
-                        note = ""
-                        status = "Your note was encrypted and saved on this device."
-                        refresh++
-                    }.onFailure {
-                        status = "Could not save this note. It has not been confirmed as stored."
-                    }
-                },
-                enabled = note.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Encrypt and save note") }
-        }
-        if (status.isNotBlank()) {
-            item { Text(status, color = Purple, fontSize = 12.sp) }
-        }
-        item { Text("SAVED NOTES (${entries.size})", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-        if (entries.isEmpty()) {
-            item { Text("No saved notes yet.", color = Muted, fontSize = 13.sp) }
-        }
-        items(entries, key = { it.first }) { entry ->
-            val parts = entry.second.split('\n', limit = 2)
-            Surface(color = Color.White, shape = RoundedCornerShape(15.dp), shadowElevation = 1.dp) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(parts.getOrElse(1) { "" }, color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
-                    Text("Saved on this device", color = Muted, fontSize = 10.sp)
-                    TextButton(onClick = {
-                        runCatching { EvidenceNoteVault.delete(context.filesDir, entry.first) }
-                            .onSuccess { status = "Note deleted."; refresh++ }
-                            .onFailure { status = "Could not delete this note." }
-                    }) { Text("Delete note", color = Color(0xFFB51F36)) }
-                }
+            item { OutlinedButton(onClick = { changePin = !changePin }, modifier = Modifier.fillMaxWidth()) { Text(if (changePin) "Cancel PIN change" else "Change Locker PIN") } }
+            if (changePin) {
+                item { OutlinedTextField(oldPin, { oldPin = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("Current PIN") }, visualTransformation = PasswordVisualTransformation()) }
+                item { OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("New PIN") }, visualTransformation = PasswordVisualTransformation()) }
+                item { OutlinedTextField(confirmNewPin, { confirmNewPin = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), label = { Text("Confirm new PIN") }, visualTransformation = PasswordVisualTransformation()) }
+                item { Button(onClick = { if (!LockerPinStore.verify(context, oldPin)) status = "Current PIN is incorrect." else if (newPin.length < 6 || newPin != confirmNewPin) status = "New PIN must be at least 6 digits and match." else { LockerPinStore.setPin(context, newPin); oldPin = ""; newPin = ""; confirmNewPin = ""; changePin = false; status = "PIN changed. There is no recovery." } }, modifier = Modifier.fillMaxWidth()) { Text("Save new PIN") } }
             }
-        }
-        item {
-            Text(
-                "Important safety limits: this is not a substitute for a forensic evidence service. The app does not add a password or biometric lock in this version. Someone with access to an already-unlocked or compromised phone may still access app content. Uninstalling or clearing app data can permanently remove these notes. If your phone may be monitored, consider whether saving evidence on it is safe.",
-                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-}
-
-@Composable
-private fun ActionCard(title: String, subtitle: String, symbol: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Color.White, shape = RoundedCornerShape(17.dp), shadowElevation = 1.dp) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).background(Color(0xFFF1EAFE), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                Text(symbol, color = Purple, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Spacer(Modifier.height(3.dp))
-                Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-            }
-            Text("›", color = Violet, fontSize = 26.sp)
+            item { Text("Uninstalling SafeTalk ZA or clearing app data permanently deletes all Locker notes and the encryption key. There is no recovery.", color = Color(0xFF9E1B2F), fontSize = 11.sp) }
+            item { Text("Share/export is not enabled. Do not copy sensitive evidence into untrusted apps or services.", color = Muted, fontSize = 11.sp) }
         }
     }
 }
@@ -422,162 +442,62 @@ private fun ActionCard(title: String, subtitle: String, symbol: String, onClick:
 @Composable
 private fun TalkScreen(onCompose: () -> Unit, onCommunity: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Text("Talk & Community", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            OutlinedButton(onClick = onCommunity, modifier = Modifier.fillMaxWidth()) { Text("Open Community") }
-            Text("Anonymous Chat", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Private support options", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-        }
-        item {
-            Surface(color = Color(0xFFF0ECF6), shape = RoundedCornerShape(16.dp)) {
-                Text("This preview is not connected to a live counsellor. Messages are not sent or stored. If you need help now, use Support & Resources.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(13.dp))
-            }
-        }
-        item {
-            Surface(color = Color(0xFFEFEAF4), shape = RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)) {
-                Column(Modifier.padding(15.dp)) {
-                    Text("SafeTalk support information", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Hi. I'm here to listen. You deserve to be heard without judgement. What would you like support with today?", color = Ink, fontSize = 14.sp, lineHeight = 20.sp)
-                }
-            }
-        }
-        item {
-            Surface(color = Purple, shape = RoundedCornerShape(topStart = 18.dp, topEnd = 4.dp, bottomEnd = 18.dp, bottomStart = 18.dp), modifier = Modifier.fillMaxWidth()) {
-                Text("I feel unsafe right now", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(15.dp))
-            }
-        }
-        item {
-            Surface(color = Color(0xFFEFEAF4), shape = RoundedCornerShape(16.dp)) {
-                Text("Thank you for telling me. Your safety comes first. Are you in immediate danger? If yes, call emergency services now.", color = Ink, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(15.dp))
-            }
-        }
-        item { Text("QUICK REPLIES", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("I feel unsafe", "Need shelter", "Need support").forEach { label ->
-                    Surface(color = Color(0xFFF0E8FC), shape = RoundedCornerShape(12.dp)) {
-                        Text(label, color = Purple, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp))
-                    }
-                }
-            }
-        }
-        item {
-            OutlinedButton(onClick = onCompose, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Text("Write a private message draft")
-            }
-        }
+        item { Text("Talk", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item { ComingSoonCard("Talk support", "Live anonymous chat and counselling are not connected yet.") }
+        item { Text("Community", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        item { OutlinedButton(onClick = onCommunity, modifier = Modifier.fillMaxWidth()) { Text("Community — Coming soon") } }
+        item { Text("No messages are sent or stored. Do not enter sensitive information here.", color = Muted, fontSize = 12.sp) }
     }
 }
-@Composable
-private fun ComposeTalkScreen(text: String, onText: (String) -> Unit, onPost: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Write anonymously", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text("This is a local preview. Your message will not be published or sent.", color = Muted, fontSize = 13.sp)
-        OutlinedTextField(value = text, onValueChange = onText, modifier = Modifier.fillMaxWidth().weight(1f), placeholder = { Text("What would you like to share?") }, shape = RoundedCornerShape(16.dp))
-        Button(onClick = onPost, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Save draft") }
-    }
-}
-
 @Composable
 private fun CommunityScreen(onCompose: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Community", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { Text("A respectful space for encouragement and connection.", color = Muted, fontSize = 13.sp) }
-        item {
-            Surface(color = Color.White, shape = RoundedCornerShape(17.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("A reminder for today", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Spacer(Modifier.height(7.dp))
-                    Text("You deserve to be treated with dignity. Asking for help is a brave step.", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)
-                }
-            }
+        item { ComingSoonCard("Community", "Groups, posts, comments and moderation are not live yet.") }
+        item { Text("There is no community feed or posting service in this version.", color = Muted, fontSize = 12.sp) }
+    }
+}
+@Composable
+private fun ComingSoonCard(title: String, description: String) {
+    Surface(color = Color(0xFFF0ECF6), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = Ink, fontWeight = FontWeight.Bold)
+            Text(description, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("COMING SOON • NOT LIVE YET", color = Purple, fontWeight = FontWeight.Bold, fontSize = 10.sp)
         }
-        item { ActionCard("Share encouragement", "Create a supportive community post", "+", onCompose) }
-        item { Text("Community feed is a preview. Posts, comments and moderation require a secure backend before public launch.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp) }
     }
 }
 
 @Composable
 private fun PanicScreen(onBack: () -> Unit) {
     var trustedPhone by remember { mutableStateOf("") }
-    var safeWord by remember { mutableStateOf("") }
     val context = LocalContext.current
-    LazyColumn(
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("I need help now", color = Color(0xFFB51F36), fontSize = 25.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "Choose the safest way to reach help. These buttons open your phone dialler; they do not automatically place a call or send your location.",
-                color = Muted, fontSize = 13.sp, lineHeight = 19.sp
-            )
-        }
-        item {
-            Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("IF YOU ARE IN IMMEDIATE DANGER", color = Color(0xFF9E1B2F), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("Move to a safer public place if you can do so safely. If speaking is unsafe, consider whether texting a trusted person is safer.", color = Ink, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 7.dp))
-                }
+            Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(14.dp)) {
+                Text("WARNING: This does NOT alert anyone automatically. Tap a number to call. Calls open your phone dialler; you must place the call yourself.", color = Color(0xFF8F172A), fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth().padding(14.dp))
             }
         }
-        item { EmergencyAction("Emergency from a cellphone", "112", "Call 112") }
-        item { EmergencyAction("South African Police Service", "10111", "Call SAPS 10111") }
-        item { EmergencyAction("GBV Command Centre", "0800428428", "Call GBV support") }
+        item { EmergencyAction("South African Police Service", "10111", "Call 10111") }
+        item { EmergencyAction("Cellphone emergency", "112", "Call 112") }
+        item { EmergencyAction("Ambulance / Fire", "10177", "Call 10177") }
+        item { EmergencyAction("GBV Command Centre", "0800428428", "Call 0800 428 428") }
+        item { EmergencyAction("Childline", "116", "Call 116") }
         item {
-            Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("TRUSTED CONTACT — MANUAL SOS", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("Add a trusted person's mobile number. SafeTalk will open your SMS app with a draft; you review and send it yourself. No message or location is sent automatically.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("MANUAL SMS DRAFT — YOU MUST REVIEW AND SEND", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("SafeTalk does not send an SOS. This button only opens your SMS app with a draft. Nothing is sent automatically.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedTextField(value = trustedPhone, onValueChange = { trustedPhone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Trusted contact mobile number") }, singleLine = true)
                     OutlinedButton(onClick = {
                         val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$trustedPhone")).putExtra("sms_body", "I need help. Please contact me as soon as you can.")
                         context.startActivity(sms)
-                    }, enabled = trustedPhone.trim().length >= 7, modifier = Modifier.fillMaxWidth()) { Text("Prepare help message") }
+                    }, enabled = trustedPhone.trim().length >= 7, modifier = Modifier.fillMaxWidth()) { Text("Open manual SMS draft") }
                 }
             }
         }
-        item {
-            Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("SAFEWORD — AGREE ON A CODE", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("Choose a private code word with someone you trust. If you send or say it, they should know what action you agreed on. Do not use an obvious word or share it publicly.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    OutlinedTextField(value = safeWord, onValueChange = { safeWord = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Your agreed code word (this session only)") }, singleLine = true)
-                    Text("For your safety, this preview does not save the code word or notify anyone.", color = Muted, fontSize = 11.sp)
-                }
-            }
-        }
-        item {
-            Surface(color = Color(0xFFF2ECFB), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("OFFLINE SAFETY GUIDE", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("This guidance is included in the app and remains available without mobile data. Calls and SMS still depend on your phone network. If your device may be monitored, use a safer device when possible.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-        }
-        item {
-            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("A note about your safety", color = Purple, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text("SafeTalk ZA is not an emergency dispatch service. No alert, location or message is sent when you open these dialler links. A trusted-contact SOS feature will only be introduced after secure setup and testing.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                }
-            }
-        }
-        item { OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to SafeTalk") } }
-    }
-}
-
-@Composable
-private fun EmergencyAction(title: String, number: String, buttonLabel: String) {
-    Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
-        Column(Modifier.fillMaxWidth().padding(15.dp)) {
-            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(number, color = Purple, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
-            Spacer(Modifier.height(9.dp))
-            DialButton(buttonLabel, number)
-        }
+        item { ComingSoonCard("SafeWord", "SafeWord alerts and notifications are not implemented. Agree on a code word directly with someone you trust; this app will not notify them.") }
     }
 }
 
@@ -676,8 +596,8 @@ private fun HelpScreen(language: String, onLanguageChange: (String) -> Unit) {
         item { HelpCard("Crime Stop", "Anonymous crime tip-offs • Not for emergencies", "0860010111") }
         item { HelpCard("ER24", "Private emergency medical response", "084124") }
         item { HelpCard("Netcare 911", "Private emergency medical response", "082911") }
-        item { DonationCard() }
         item { ShelterFinderCard() }
+        item { PrivacyCard() }
         item { ResourceInfoCard("PROFESSIONAL COUNSELLING", "A directory of credential-checked counsellors and safe appointment requests is planned. No counsellor is connected to this preview, and no live counselling is available yet.") }
         item { ResourceInfoCard("LEGAL HELP", "We are preparing reviewed South African information about protection orders, legal support and referral options. This preview does not provide legal advice or submit legal applications.") }
         item { ResourceInfoCard("NGO PARTNERS", "Approved organisations will be able to maintain verified service details and referral pathways through a future NGO Portal. Partner onboarding is not active yet.") }
@@ -730,6 +650,27 @@ private fun ShelterFinderCard() {
             Text("Your selected province and town are not sent anywhere in this preview. No shelter address, bed availability or booking is shown. Ask the helpline about safe contact methods before sharing your details.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
+}
+
+@Composable
+private fun PrivacyCard() {
+    val context = LocalContext.current
+    var confirm by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("PRIVACY", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("Phase 1 has no SafeTalk account, cloud sync or location collection. Locker notes and PIN settings stay in app-private storage on this device. External links open third-party services with their own privacy policies.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Deleting local data permanently removes Locker notes, the PIN and encryption key. This cannot be undone.", color = Color(0xFF9E1B2F), fontSize = 11.sp)
+            Button(onClick = { confirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F36)), modifier = Modifier.fillMaxWidth()) { Text("Delete all local data") }
+            if (status.isNotBlank()) Text(status, color = Purple, fontSize = 12.sp)
+        }
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Delete all local data?") }, text = { Text("This permanently deletes all Evidence Locker notes, the PIN and the encryption key. There is no recovery.") }, confirmButton = { TextButton(onClick = {
+        runCatching { EvidenceNoteVault.deleteAll(context.filesDir); LockerPinStore.clear(context); LockerSession.lock() }
+            .onSuccess { status = "All local SafeTalk data was deleted."; confirm = false }
+            .onFailure { status = "Deletion could not be confirmed. Check the device." }
+    }) { Text("Delete permanently") } }, dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }
 
 @Composable
