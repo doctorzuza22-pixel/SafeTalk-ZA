@@ -96,9 +96,7 @@ private fun SafeTalkApp() {
     var showCommunity by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(1100); showSplash = false }
     var showReport by remember { mutableStateOf(false) }
-    var showCompose by remember { mutableStateOf(false) }
     var showPanic by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
     var reportDetails by remember { mutableStateOf("") }
     var reportType by remember { mutableStateOf("Bullying or harassment") }
     var submitted by remember { mutableStateOf(false) }
@@ -125,7 +123,7 @@ private fun SafeTalkApp() {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = selected == tab,
-                            onClick = { selected = tab; showReport = false; showCompose = false; showPanic = false; showCommunity = false },
+                            onClick = { selected = tab; showReport = false; showPanic = false; showCommunity = false },
                             icon = { TabIcon(tab) },
                             label = { Text(tab.label, fontSize = 10.sp, maxLines = 1, softWrap = false) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Purple, selectedTextColor = Purple, indicatorColor = Color(0xFFEFE7FC))
@@ -144,10 +142,6 @@ private fun SafeTalkApp() {
                         submitted = submitted, onSubmit = { submitted = true },
                         onBack = { showReport = false; submitted = false }
                     )
-                    showCompose -> ComposeTalkScreen(
-                        text = message, onText = { message = it },
-                        onPost = { message = ""; showCompose = false }
-                    )
                     else -> when (selected) {
                         Tab.Home -> HomeScreen(
                             onTalk = { selected = Tab.Talk },
@@ -158,7 +152,7 @@ private fun SafeTalkApp() {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.backabuddy.co.za/campaign/safetalk-za")))
                             }
                         )
-                        Tab.Talk -> if (showCommunity) CommunityScreen(onCompose = { showCompose = true }) else TalkScreen(onCompose = { showCompose = true }, onCommunity = { showCommunity = true })
+                        Tab.Talk -> if (showCommunity) CommunityScreen() else TalkScreen(onCommunity = { showCommunity = true })
                         Tab.Safety -> SafetyScreen()
                         Tab.Locker -> EvidenceLockerScreen()
                         Tab.Help -> HelpScreen(language = selectedLanguage, onLanguageChange = { selectedLanguage = it })
@@ -474,7 +468,7 @@ private fun EvidenceLockerScreen() {
 }
 
 @Composable
-private fun TalkScreen(onCompose: () -> Unit, onCommunity: () -> Unit) {
+private fun TalkScreen(onCommunity: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Talk", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         item { ComingSoonCard("Talk support", "Live anonymous chat and counselling are not connected yet.") }
@@ -484,7 +478,7 @@ private fun TalkScreen(onCompose: () -> Unit, onCommunity: () -> Unit) {
     }
 }
 @Composable
-private fun CommunityScreen(onCompose: () -> Unit) {
+private fun CommunityScreen() {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Community", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         item { ComingSoonCard("Community", "Groups, posts, comments and moderation are not live yet.") }
@@ -532,6 +526,18 @@ private fun PanicScreen(onBack: () -> Unit) {
             }
         }
         item { ComingSoonCard("SafeWord", "SafeWord alerts and notifications are not implemented. Agree on a code word directly with someone you trust; this app will not notify them.") }
+    }
+}
+
+@Composable
+private fun EmergencyAction(title: String, number: String, buttonLabel: String) {
+    val context = LocalContext.current
+    Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(number, color = Purple, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))) }, modifier = Modifier.fillMaxWidth()) { Text(buttonLabel) }
+        }
     }
 }
 
