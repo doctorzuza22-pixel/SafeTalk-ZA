@@ -133,7 +133,7 @@ private fun SafeTalkApp() {
             }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                Header(onQuickExit = { LockerSession.lock(); selected = Tab.Home; showReport = false; showCompose = false; showPanic = false; showCommunity = false; quickExit = true })
+                Header(onQuickExit = { LockerSession.lock(); selected = Tab.Home; showReport = false; showPanic = false; showCommunity = false; quickExit = true })
                 when {
                     showPanic -> PanicScreen(onBack = { showPanic = false })
                     showReport -> ReportScreen(
