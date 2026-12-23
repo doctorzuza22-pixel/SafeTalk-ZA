@@ -679,6 +679,33 @@ private fun ShelterDirectoryCard() {
 }
 
 @Composable
+private fun PrivacyCard() {
+    val context = LocalContext.current
+    var confirm by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("PRIVACY", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("Phase 1 has no SafeTalk account, app cloud sync or location collection. Locker notes and PIN settings stay in app-private storage on this device. External links open third-party services with their own privacy policies.", color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Deleting local data permanently removes Locker notes, the PIN and encryption key. This cannot be undone.", color = Color(0xFF9E1B2F), fontSize = 11.sp)
+            Button(onClick = { confirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F36)), modifier = Modifier.fillMaxWidth()) { Text("Delete all local data") }
+            if (status.isNotBlank()) Text(status, color = Purple, fontSize = 12.sp)
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Delete all local data?") },
+        text = { Text("This permanently deletes all Evidence Locker notes, the PIN and encryption key. There is no recovery.") },
+        confirmButton = { TextButton(onClick = {
+            runCatching { EvidenceNoteVault.deleteAll(context.filesDir); LockerPinStore.clear(context); LockerSession.lock() }
+                .onSuccess { status = "All local SafeTalk data was deleted."; confirm = false }
+                .onFailure { status = "Deletion could not be confirmed. Check the device." }
+        }) { Text("Delete permanently") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+    )
+}
+
+@Composable
 private fun ResourceInfoCard(title: String, description: String) {
     Surface(color = Color.White, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
         Column(Modifier.fillMaxWidth().padding(15.dp)) {
